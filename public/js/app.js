@@ -3,6 +3,11 @@
 const { url: SB_URL, key: SB_KEY } = window.Q7_CONFIG;
 const $app = document.getElementById('app');
 const SHAPES = ['▲', '◆', '●', '■', '★', '⬟'];
+const TEAMS = [{ n: 'Merah', e: '🔴', c: '#d6336c' }, { n: 'Biru', e: '🔵', c: '#2563eb' }, { n: 'Hijau', e: '🟢', c: '#0f7a4a' }, { n: 'Kuning', e: '🟡', c: '#b45309' }];
+const teamChip = t => t == null ? '' : `<span class="chip" style="background:${TEAMS[t].c};color:#fff">${TEAMS[t].e} Tim ${TEAMS[t].n}</span>`;
+function teamBoard(teams) {
+  return `<ol class="board">${(teams || []).map((t, i) => `<li><span class="rk">${i + 1}</span>${TEAMS[t.team].e} Tim ${TEAMS[t.team].n} <span class="muted">(${t.count})</span><b>${t.score}</b></li>`).join('')}</ol>`;
+}
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
 
@@ -49,7 +54,7 @@ function setView(html, wide) {
 async function route() {
   if (cleanup) { cleanup(); cleanup = null; }
   const [, name = '', a, b] = location.hash.replace(/^#\/?/, '/').split('/');
-  const views = { '': home, discover, join, play, host, edit, mine, solo, about };
+  const views = { '': home, discover, join, play, host, edit, mine, solo, study, about };
   try { await (views[name] || home)(a ? decodeURIComponent(a) : undefined, b); }
   catch (e) { setView(`<div class="card"><h2>Ups</h2><p class="err">${esc(e.message)}</p><a class="btn" href="#/">Kembali</a></div>`); }
 }
@@ -63,7 +68,8 @@ function quizCard(q, mine) {
     <div class="row"><span class="chip">${q.q_count} soal</span><span class="chip">${q.play_count}× dimainkan</span>${mine ? `<span class="chip">${q.is_public ? 'Publik' : 'Tidak terdaftar'}</span>` : ''}</div>
     <div class="row">
       <button class="btn sm" data-host="${q.id}">Host live</button>
-      <a class="btn sm ghost" href="#/solo/${q.id}">Main solo</a>
+      <button class="btn sm ghost" data-host="${q.id}" data-mode="team">Mode tim</button>
+      <a class="btn sm ghost" href="#/solo/${q.id}">Main solo</a>${q.is_public !== false ? `<a class="btn sm ghost" href="#/study/${q.id}">Kartu belajar</a>` : ''}
       ${mine ? `<a class="btn sm ghost" href="#/edit/${q.id}">Edit</a><button class="btn sm ghost" data-copy="${q.id}">Salin tautan</button><button class="btn sm danger" data-del="${q.id}">Hapus</button>` : ''}
     </div></article>`;
 }
@@ -71,7 +77,7 @@ function wireCards(root, reload) {
   root.addEventListener('click', async e => {
     const t = e.target.closest('button'); if (!t) return;
     try {
-      if (t.dataset.host) { t.disabled = true; const g = await rpc('qpub_host_game', { p_key: hostKey(), p_quiz_id: t.dataset.host }); location.hash = `#/host/${g.game_id}`; }
+      if (t.dataset.host) { t.disabled = true; const g = await rpc('qpub_host_game', { p_key: hostKey(), p_quiz_id: t.dataset.host, p_mode: t.dataset.mode || 'classic' }); location.hash = `#/host/${g.game_id}`; }
       if (t.dataset.copy) { const link = `${location.origin}${location.pathname}#/solo/${t.dataset.copy}`; await navigator.clipboard?.writeText(link); toast('Tautan disalin'); }
       if (t.dataset.del && confirm('Hapus kuis ini selamanya?')) { await rpc('qpub_delete_quiz', { p_key: hostKey(), p_id: t.dataset.del }); reload(); }
     } catch (err) { t.disabled = false; fail(err); }
@@ -127,7 +133,12 @@ async function discover() {
 
 async function mine() {
   setView(`<div class="row" style="justify-content:space-between"><h1>Kuis saya</h1><a class="btn" href="#/edit">+ Buat kuis</a></div>
-    <p class="muted">Kuis disimpan atas perangkat ini (tanpa akun). Jangan hapus data browser jika ingin tetap bisa mengedit.</p><div id="list" class="grid"></div>`);
+    <p class="muted">Kuis disimpan atas perangkat ini (tanpa akun). Jangan hapus data browser jika ingin tetap bisa mengedit.</p><div id="list" class="grid"></div>
+    <h2>Pindah perangkat</h2><div class="card"><p class="muted">Salin kode pemulihan ini ke perangkat lain agar kuismu tetap bisa diedit. Rahasiakan kodenya!</p>
+    <div class="row"><input id="rk" readonly value="${esc(hostKey())}" aria-label="Kode pemulihan"><button class="btn sm" id="rkc">Salin</button></div>
+    <div class="row" style="margin-top:10px"><input id="rki" placeholder="Tempel kode dari perangkat lain" aria-label="Kode impor"><button class="btn sm ghost" id="rkb">Pulihkan</button></div></div>`);
+  $('#rkc').onclick = async () => { await navigator.clipboard?.writeText(hostKey()); toast('Kode disalin'); };
+  $('#rkb').onclick = () => { const v = $('#rki').value.trim(); if (!/^[0-9a-f]{32,64}$/.test(v)) return toast('Kode tidak valid'); if (confirm('Ganti identitas perangkat ini dengan kode tersebut?')) { store.set('q7_hostkey', v); mine(); toast('Dipulihkan ✔'); } };
   const l = await rpc('qpub_my_quizzes', { p_key: hostKey() });
   const el = $('#list');
   el.innerHTML = l.map(q => quizCard(q, true)).join('') || '<p class="muted">Belum ada kuis. Yuk buat yang pertama!</p>';
@@ -157,6 +168,12 @@ function poll(fn, ms = 1000) {
   return () => { alive = false; clearInterval(h); };
 }
 
+function powerHtml(me) {
+  if (me.armed) return `<p class="chip">${me.armed === 'double' ? '⚡ Poin ×2 aktif' : '🛡️ Pelindung beruntun aktif'}</p>`;
+  return `<div class="row" style="justify-content:center">
+    <button class="btn sm ghost" data-pu="double" ${me.double_left ? '' : 'disabled'}>⚡ Poin ×2 (${me.double_left})</button>
+    <button class="btn sm ghost" data-pu="shield" ${me.shield_left ? '' : 'disabled'}>🛡️ Pelindung (${me.shield_left})</button></div>`;
+}
 function optionsHtml(q, mode, st = {}) {
   /* mode: 'play' (clickable) | 'show' (static) | 'reveal' */
   if (q.kind === 'type') {
@@ -179,20 +196,20 @@ async function play(gid) {
   const stopPoll = poll(async () => {
     const s = await rpc('qpub_game_state', { p_game_id: gid, p_who: token });
     const me = s.me, q = s.question;
-    const nsig = [s.status, s.index, me.answered, me.rank, s.status === 'lobby' ? s.player_count : ''].join('|');
+    const nsig = [s.status, s.index, me.answered, me.rank, me.armed, me.double_left, me.shield_left, s.status === 'lobby' ? s.player_count : ''].join('|');
     if (nsig === sig) return; sig = nsig;
     if (stopTimer) { stopTimer(); stopTimer = null; }
     let h = '';
-    if (s.status === 'lobby') h = `<h1>Kamu masuk! 🎉</h1><p class="prompt">${esc(me.nickname)}</p><p class="muted">Menunggu host memulai… (${s.player_count} pemain)</p>`;
+    if (s.status === 'lobby') h = `<h1>Kamu masuk! 🎉</h1><p class="prompt">${esc(me.nickname)}</p><p>${teamChip(me.team)}</p><p class="muted">Menunggu host memulai… (${s.player_count} pemain)</p>`;
     else if (s.status === 'question') {
       h = `<p class="muted">Soal ${s.index + 1} / ${s.total}</p>` + timerBar(q.remaining_ms, q.time_limit) + (q.image_url ? `<img class="qimg" src="${esc(q.image_url)}" alt="">` : '') + `<div class="prompt">${esc(q.prompt)}</div>` +
-        (me.answered ? `<p class="result">✅ Jawaban terkirim</p><p class="muted">Menunggu pemain lain…</p>` : optionsHtml(q, 'play'));
+        (me.answered ? `<p class="result">✅ Jawaban terkirim</p><p class="muted">Menunggu pemain lain…</p>` : powerHtml(me) + optionsHtml(q, 'play'));
     } else if (s.status === 'reveal') {
       h = `<p class="muted">Soal ${s.index + 1} / ${s.total}</p><div class="prompt">${esc(q.prompt)}</div>` +
         (!me.answered ? `<p class="result no">⏰ Tidak menjawab</p>` : me.correct ? `<p class="result ok">✔ Benar! +${me.points}</p>` : `<p class="result no">✖ Kurang tepat</p>`) +
-        optionsHtml(q, 'reveal') + `<p>Skor <b>${me.score}</b> · Peringkat <b>#${me.rank}</b>${me.streak > 1 ? ` · 🔥 ${me.streak} beruntun` : ''}</p>`;
+        optionsHtml(q, 'reveal') + (s.mode === 'team' ? teamBoard(s.teams) : '') + `<p>${teamChip(me.team)} Skor <b>${me.score}</b> · Peringkat <b>#${me.rank}</b>${me.streak > 1 ? ` · 🔥 ${me.streak} beruntun` : ''}</p>`;
     } else {
-      h = `<h1>Selesai! 🏁</h1><p class="result">Peringkat #${me.rank} · ${me.score} poin</p>${podium(s.players)}${board(s.players, 10, me.id)}<a class="btn" href="#/">Beranda</a>`;
+      h = `<h1>Selesai! 🏁</h1><p class="result">Peringkat #${me.rank} · ${me.score} poin</p>${s.mode === 'team' ? teamBoard(s.teams) : ''}${podium(s.players)}${board(s.players, 10, me.id)}<a class="btn" href="#/">Beranda</a>`;
     }
     setView(`<div class="stage">${h}</div>`);
     if (s.status === 'question') {
@@ -201,6 +218,7 @@ async function play(gid) {
         try { await rpc('qpub_submit', { p_token: token, p_game_id: gid, p_answer: ans }); sig = ''; } catch (e) { fail(e); sig = ''; } };
       $app.querySelectorAll('.opt').forEach(b => b.onclick = () => send({ i: +b.dataset.i }));
       const f = $('#tf'); if (f) f.onsubmit = e => { e.preventDefault(); const v = $('#ans').value.trim(); if (v) send({ t: v }); };
+      $app.querySelectorAll('[data-pu]').forEach(b => b.onclick = async () => { b.disabled = true; try { await rpc('qpub_use_powerup', { p_token: token, p_game_id: gid, p_kind: b.dataset.pu }); } catch (e) { fail(e); } sig = ''; });
     }
   });
   cleanup = () => { stopPoll(); if (stopTimer) stopTimer(); };
@@ -219,18 +237,18 @@ async function host(gid) {
     let h = '';
     if (s.status === 'lobby') {
       h = `<p class="muted">Buka <b>${esc(location.host + location.pathname.replace(/\/$/, ''))}</b> lalu masukkan PIN</p><div class="pin-big">${esc(s.pin)}</div>
-        <p><a href="${esc(joinUrl)}" target="_blank" rel="noopener">${esc(joinUrl)}</a></p><h2>${esc(s.emoji)} ${esc(s.title)} · ${s.total} soal</h2>
-        <div class="players">${s.players.map(p => `<span class="chip">${esc(p.nickname)} <button class="btn sm danger" data-kick="${p.id}" aria-label="Keluarkan ${esc(p.nickname)}" style="padding:0 8px">×</button></span>`).join('') || '<span class="muted">Menunggu pemain bergabung…</span>'}</div>
+        <p><a href="${esc(joinUrl)}" target="_blank" rel="noopener">${esc(joinUrl)}</a></p><h2>${esc(s.emoji)} ${esc(s.title)} · ${s.total} soal${s.mode === 'team' ? ' · Mode tim' : ''}</h2>
+        <div class="players">${s.players.map(p => `<span class="chip"${p.team != null ? ` style="background:${TEAMS[p.team].c};color:#fff"` : ''}>${esc(p.nickname)} <button class="btn sm danger" data-kick="${p.id}" aria-label="Keluarkan ${esc(p.nickname)}" style="padding:0 8px">×</button></span>`).join('') || '<span class="muted">Menunggu pemain bergabung…</span>'}</div>
         <button class="btn big" id="start" ${s.player_count ? '' : 'disabled'}>Mulai (${s.player_count} pemain)</button>`;
     } else if (s.status === 'question') {
       h = `<p class="muted">Soal ${s.index + 1} / ${s.total} · terjawab <b id="ans-count">${s.answered}/${s.player_count}</b></p>` + timerBar(q.remaining_ms, q.time_limit) +
         (q.image_url ? `<img class="qimg" src="${esc(q.image_url)}" alt="">` : '') + `<div class="prompt">${esc(q.prompt)}</div>` + optionsHtml(q, 'show') +
         `<button class="btn" id="next">Tampilkan jawaban</button>`;
     } else if (s.status === 'reveal') {
-      h = `<p class="muted">Soal ${s.index + 1} / ${s.total}</p><div class="prompt">${esc(q.prompt)}</div>` + optionsHtml(q, 'reveal') + `<h2>Papan skor</h2>` + board(s.players, 5) +
+      h = `<p class="muted">Soal ${s.index + 1} / ${s.total}</p><div class="prompt">${esc(q.prompt)}</div>` + optionsHtml(q, 'reveal') + `<h2>Papan skor</h2>` + (s.mode === 'team' ? teamBoard(s.teams) : board(s.players, 5)) +
         `<button class="btn big" id="next">${s.index + 1 >= s.total ? 'Lihat hasil akhir' : 'Soal berikutnya'}</button>`;
     } else {
-      h = `<h1>Hasil akhir 🏆</h1>${podium(s.players)}${board(s.players, 50)}<div class="row" style="justify-content:center"><button class="btn ghost" id="csv">Unduh CSV</button><a class="btn" href="#/mine">Selesai</a></div>`;
+      h = `<h1>Hasil akhir 🏆</h1>${s.mode === 'team' ? '<h2>Tim juara</h2>' + teamBoard(s.teams) : ''}${podium(s.players)}${board(s.players, 50)}<div class="row" style="justify-content:center"><button class="btn ghost" id="csv">Unduh CSV</button><a class="btn" href="#/mine">Selesai</a></div>`;
     }
     h += s.status !== 'finished' ? `<p><button class="btn sm ghost" id="end">Akhiri game</button></p>` : '';
     setView(`<div class="stage">${h}</div>`, true);
@@ -239,7 +257,7 @@ async function host(gid) {
     on('#start', () => act('start')); on('#next', () => act('next'));
     on('#end', () => confirm('Akhiri game sekarang?') && act('end'));
     on('#csv', () => {
-      const rows = [['Peringkat', 'Nama', 'Skor'], ...s.players.map((p, i) => [i + 1, p.nickname, p.score])];
+      const rows = [['Peringkat', 'Nama', 'Tim', 'Skor'], ...s.players.map((p, i) => [i + 1, p.nickname, p.team == null ? '' : TEAMS[p.team].n, p.score])];
       const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""').replace(/^[=+\-@]/, "'$&")}"`).join(',')).join('\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'hasil-quiz7mit.csv'; a.click();
     });
@@ -249,6 +267,17 @@ async function host(gid) {
 }
 
 /* ---------- editor ---------- */
+async function uploadImage(file) {
+  const bmp = await createImageBitmap(file); const sc = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+  if (!blob || blob.size > 500 * 1024) throw new Error('Gambar terlalu besar (maks 500 KB setelah dikecilkan)');
+  const path = `${crypto.randomUUID()}.jpg`;
+  const r = await fetch(`${SB_URL}/storage/v1/object/qpub-images/${path}`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'image/jpeg' }, body: blob });
+  if (!r.ok) throw new Error('Gagal mengunggah gambar');
+  return `${SB_URL}/storage/v1/object/public/qpub-images/${path}`;
+}
 const blankQ = () => ({ kind: 'choice', prompt: '', image_url: '', options: ['', '', '', ''], correct: [0], time_limit: 20, points: 1000 });
 async function edit(id) {
   let quiz = { title: '', description: '', emoji: '🧠', is_public: true, questions: [blankQ()] };
@@ -274,6 +303,7 @@ async function edit(id) {
       let v = el.value; if (f === 'time_limit' || f === 'points') v = +v || 0;
       if (f === 'kind') { q.kind = v; q.correct = v === 'type' ? [''] : [0]; if (v === 'choice' && q.options.length < 2) q.options = ['', '', '', '']; save(); render(); return; }
       q[f] = v; save(); });
+    bind('[data-up]', el => el.onchange = async () => { const f = el.files[0]; if (!f) return; try { toast('Mengunggah…'); quiz.questions[+el.dataset.up].image_url = await uploadImage(f); save(); render(); toast('Gambar terunggah ✔'); } catch (e) { fail(e); } });
     bind('[data-opt]', el => el.oninput = () => { const [i, j] = el.dataset.opt.split(':'); quiz.questions[i].options[j] = el.value; save(); });
     bind('[data-ok]', el => el.onchange = () => { const [i, j] = el.dataset.ok.split(':').map(Number); const q = quiz.questions[i];
       q.correct = el.type === 'radio' ? [j] : (el.checked ? [...new Set([...q.correct, j])] : q.correct.filter(x => x !== j)); save(); });
@@ -300,7 +330,7 @@ async function edit(id) {
     else body = `<div class="field"><label>Jawaban yang diterima (pisahkan dengan koma)</label><input data-acc="${i}" value="${esc((q.correct || []).join(', '))}" placeholder="jakarta, dki jakarta"></div>`;
     return `<fieldset class="card qedit"><legend><b>Soal ${i + 1}</b></legend>
       <div class="two"><div class="field"><label>Tipe</label><select data-f="${i}:kind"><option value="choice" ${q.kind === 'choice' ? 'selected' : ''}>Pilihan ganda</option><option value="tf" ${q.kind === 'tf' ? 'selected' : ''}>Benar / Salah</option><option value="type" ${q.kind === 'type' ? 'selected' : ''}>Ketik jawaban</option></select></div>
-      <div class="field"><label>URL gambar (opsional)</label><input data-f="${i}:image_url" value="${esc(q.image_url || '')}" placeholder="https://…"></div></div>
+      <div class="field"><label>Gambar (opsional)</label><input data-f="${i}:image_url" value="${esc(q.image_url || '')}" placeholder="https://… atau unggah"><div class="row"><input type="file" accept="image/*" data-up="${i}" aria-label="Unggah gambar soal" style="padding:6px">${q.image_url ? `<img src="${esc(q.image_url)}" alt="" style="height:40px;border-radius:6px">` : ''}</div></div></div>
       <div class="field"><label>Pertanyaan</label><textarea data-f="${i}:prompt" rows="2" maxlength="400" required>${esc(q.prompt)}</textarea></div>${body}
       <div class="two"><div class="field"><label>Waktu (detik)</label><select data-f="${i}:time_limit">${[5, 10, 20, 30, 60, 120].map(t => `<option ${q.time_limit === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="field"><label>Poin</label><select data-f="${i}:points">${[0, 500, 1000, 2000].map(t => `<option ${q.points === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div>
@@ -332,6 +362,27 @@ async function solo(id) {
     const f = $('#tf'); if (f) f.onsubmit = e => { e.preventDefault(); finish({ t: $('#ans').value }); };
     stopTimer = startTimer(q.time_limit * 1000, q.time_limit);
     const to = setTimeout(() => finish(null), q.time_limit * 1000); const prev = stopTimer; stopTimer = () => { prev(); clearTimeout(to); };
+  };
+  show();
+}
+
+async function study(id) {
+  const quiz = await rpc('qpub_study_quiz', { p_id: id });
+  if (!quiz) throw new Error('Kuis tidak tersedia untuk kartu belajar (hanya kuis publik)');
+  let i = 0, flipped = false, order = quiz.questions.map((_, k) => k), known = new Set();
+  const ans = q => q.kind === 'tf' || q.kind === 'choice' ? q.correct.map(k => q.options[k]).join(' / ') : q.correct.join(' / ');
+  const show = () => {
+    const q = quiz.questions[order[i]];
+    setView(`<div class="stage"><p class="muted">${esc(quiz.emoji)} ${esc(quiz.title)} · Kartu ${i + 1} / ${order.length} · Hafal: ${known.size}</p>
+      <button class="card" id="card" style="width:100%;min-height:240px;cursor:pointer;font:inherit;color:inherit" aria-live="polite">${flipped
+        ? `<div class="muted">Jawaban</div><div class="prompt">${esc(ans(q))}</div>` : `${q.image_url ? `<img class="qimg" src="${esc(q.image_url)}" alt="">` : ''}<div class="muted">Pertanyaan (ketuk untuk membalik)</div><div class="prompt">${esc(q.prompt)}</div>`}</button>
+      <div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" id="prev" ${i ? '' : 'disabled'}>← Sebelumnya</button>
+      <button class="btn ghost" id="know">${known.has(order[i]) ? '✓ Hafal' : 'Tandai hafal'}</button>
+      <button class="btn ghost" id="shuf">🔀 Acak</button><button class="btn" id="nx" ${i + 1 < order.length ? '' : 'disabled'}>Berikutnya →</button></div></div>`);
+    $('#card').onclick = () => { flipped = !flipped; show(); };
+    $('#prev').onclick = () => { i--; flipped = false; show(); }; $('#nx').onclick = () => { i++; flipped = false; show(); };
+    $('#know').onclick = () => { known.has(order[i]) ? known.delete(order[i]) : known.add(order[i]); show(); };
+    $('#shuf').onclick = () => { order.sort(() => Math.random() - .5); i = 0; flipped = false; show(); };
   };
   show();
 }

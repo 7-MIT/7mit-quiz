@@ -1,0 +1,5 @@
+-- Applied to server.7mit as migration "qpub_03_team_powerups_study_images".
+-- Adds: games.mode (classic|team), players.team/double_left/shield_left/armed,
+-- qpub_host_game(p_mode), qpub_use_powerup, qpub_study_quiz (public quizzes only),
+-- updated qpub_join/submit/host_action/game_state, and public bucket qpub-images (<=500KB jpeg/png/webp, anon insert only).
+-- See the live database for the exact function bodies.

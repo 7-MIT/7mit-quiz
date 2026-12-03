@@ -12,3 +12,7 @@ F10,Accounts / cross-device library,could,todo,genre
 F11,Image upload,could,todo,genre
 F12,Team mode / power-ups,could,todo,genre
 F13,Websocket realtime (replace 1s polling),could,todo,genre
+F10b,Cross-device recovery code (no accounts),could,done,own
+F11b,Image upload (qpub-images bucket),could,done,own
+F12b,Team mode + power-ups (x2, shield),could,done,own
+F14,Flashcard study mode,could,done,own
