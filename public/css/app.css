@@ -1,0 +1,83 @@
+:root{
+  --bg:#f5f4ff;--surface:#fff;--ink:#1d1b3a;--muted:#5d5a7e;--line:#dedcf2;
+  --brand:#4c3ad6;--brand-ink:#fff;--brand-soft:#e9e6ff;--good:#0f7a4a;--bad:#b3261e;
+  --c0:#d6336c;--c1:#2563eb;--c2:#b45309;--c3:#0f7a4a;--c4:#7c3aed;--c5:#0e7490;
+  --r:16px;--shadow:0 6px 0 rgba(29,27,58,.12),0 12px 30px rgba(29,27,58,.08);
+  --font:"Nunito","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#15132b;--surface:#201d3f;--ink:#f1efff;--muted:#b3b0d6;--line:#37336a;--brand:#8b7bff;--brand-ink:#15132b;--brand-soft:#2b2766;--good:#4ade80;--bad:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.45;min-height:100vh;display:flex;flex-direction:column}
+a{color:var(--brand)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:var(--surface);border-bottom:2px solid var(--line);flex-wrap:wrap}
+.top nav{display:flex;gap:14px;align-items:center}
+.top nav a:not(.btn){color:var(--ink);text-decoration:none;font-weight:700}
+.brand{display:flex;gap:8px;align-items:center;font-weight:800;font-size:1.25rem;text-decoration:none;color:var(--ink)}
+.brand b{color:var(--brand)}
+.logo{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--brand);color:var(--brand-ink);font-weight:800}
+main{flex:1;width:100%;max-width:1000px;margin:0 auto;padding:24px 16px 48px}
+main.wide{max-width:1200px}
+.foot{padding:16px;text-align:center;color:var(--muted);font-size:.85rem}
+h1{font-size:clamp(1.8rem,5vw,2.8rem);margin:.2em 0}
+h2{margin:1.2em 0 .5em}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow)}
+.hero{text-align:center;padding:28px 0 8px}
+.hero p{color:var(--muted);font-size:1.1rem;margin:.2em 0 1em}
+.join{max-width:380px;margin:0 auto;display:grid;gap:12px}
+input,textarea,select{font:inherit;color:var(--ink);background:var(--surface);border:2px solid var(--line);border-radius:12px;padding:12px 14px;width:100%}
+input:focus,textarea:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.pin-input{text-align:center;font-size:1.8rem;font-weight:800;letter-spacing:.2em}
+.btn{display:inline-block;font:inherit;font-weight:800;border:0;border-radius:12px;padding:12px 20px;background:var(--brand);color:var(--brand-ink);cursor:pointer;text-decoration:none;box-shadow:0 4px 0 rgba(0,0,0,.25);text-align:center}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.btn.sm{padding:8px 14px;font-size:.9rem}
+.btn.ghost{background:var(--brand-soft);color:var(--ink);box-shadow:none}
+.btn.danger{background:var(--bad);color:#fff}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.big{padding:16px 28px;font-size:1.2rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.qcard{display:flex;flex-direction:column;gap:8px}
+.qcard .emoji{font-size:2.2rem}
+.qcard h3{margin:0}
+.muted{color:var(--muted)}
+.chip{display:inline-block;padding:4px 10px;border-radius:99px;background:var(--brand-soft);font-weight:700;font-size:.85rem}
+.err{color:var(--bad);font-weight:700}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:12px;font-weight:700;transition:transform .25s;z-index:9;max-width:90vw}
+#toast.show{transform:translateX(-50%)}
+/* game */
+.stage{text-align:center}
+.pin-big{font-size:clamp(3rem,12vw,6rem);font-weight:800;letter-spacing:.12em;color:var(--brand)}
+.players{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0}
+.players .chip{font-size:1rem;cursor:default}
+.timer{height:14px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0}
+.timer i{display:block;height:100%;background:var(--brand);width:100%;transition:width .25s linear}
+.tnum{font-size:2rem;font-weight:800}
+.prompt{font-size:clamp(1.3rem,4vw,2.2rem);font-weight:800;margin:12px 0}
+.qimg{max-width:100%;max-height:260px;border-radius:12px;margin:8px auto}
+.opts{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:16px 0}
+.opt{position:relative;display:flex;align-items:center;gap:12px;text-align:left;border:0;border-radius:14px;padding:18px 16px;min-height:76px;color:#fff;font:inherit;font-weight:800;font-size:1.1rem;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.28)}
+.opt .sh{font-size:1.6rem}
+.opt:nth-child(6n+1){background:var(--c0)}.opt:nth-child(6n+2){background:var(--c1)}.opt:nth-child(6n+3){background:var(--c2)}
+.opt:nth-child(6n+4){background:var(--c3)}.opt:nth-child(6n+5){background:var(--c4)}.opt:nth-child(6n+6){background:var(--c5)}
+.opt.dim{opacity:.35}
+.opt.right{outline:5px solid #fff;box-shadow:0 0 0 8px var(--good)}
+.opt .cnt{margin-left:auto;background:rgba(0,0,0,.3);border-radius:99px;padding:2px 12px}
+.opt[disabled]{cursor:default}
+.result{font-size:2rem;font-weight:800}
+.result.ok{color:var(--good)}.result.no{color:var(--bad)}
+.board{list-style:none;margin:12px auto;padding:0;max-width:520px;display:grid;gap:8px;text-align:left}
+.board li{display:flex;gap:12px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:12px;padding:10px 14px;font-weight:700}
+.board li b{margin-left:auto}
+.board li .rk{width:28px;height:28px;border-radius:50%;background:var(--brand-soft);display:grid;place-items:center;font-size:.85rem}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:10px;margin:20px 0;min-height:220px}
+.podium div{width:min(140px,28vw);border-radius:12px 12px 0 0;background:var(--brand);color:var(--brand-ink);padding:10px 6px;font-weight:800;text-align:center;word-break:break-word}
+.podium .p1{height:200px}.podium .p2{height:150px;opacity:.85}.podium .p3{height:110px;opacity:.7}
+/* editor */
+.qedit{margin:14px 0;display:grid;gap:10px}
+.qedit .opt-row{display:flex;gap:8px;align-items:center}
+.qedit .opt-row input[type=text]{flex:1}
+.qedit .opt-row input[type=radio],.qedit .opt-row input[type=checkbox]{width:24px;height:24px}
+.field{display:grid;gap:4px}.field label{font-weight:800;font-size:.9rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:640px){.opts{grid-template-columns:1fr}.two{grid-template-columns:1fr}.top nav{gap:10px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

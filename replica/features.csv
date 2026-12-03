@@ -1,0 +1,14 @@
+id,feature,priority,status,source
+F01,Live game with 6-digit PIN,must,done,genre
+F02,Join with nickname (no account),must,done,genre
+F03,Multiple choice / true-false / type-answer questions,must,done,genre
+F04,Speed-based scoring + streak bonus,must,done,genre
+F05,Host controls (start/reveal/next/end/kick),must,done,genre
+F06,Leaderboard + podium + CSV export,should,done,genre
+F07,Quiz editor with draft autosave,must,done,genre
+F08,Public discover + search,should,done,genre
+F09,Solo practice mode,should,done,genre
+F10,Accounts / cross-device library,could,todo,genre
+F11,Image upload,could,todo,genre
+F12,Team mode / power-ups,could,todo,genre
+F13,Websocket realtime (replace 1s polling),could,todo,genre
